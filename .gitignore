@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-server/
+
+# Runtime database, uploads, and local secrets
+data/
+data-e2e-tmp/
+*.db
+*.db-shm
+*.db-wal
+.jwt_secret
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
