@@ -7,7 +7,11 @@ export function getSupabase(env: Env): SupabaseClient {
       'Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY environment variable in Cloudflare Worker.'
     );
   }
-  return createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+  // Automatically strip accidental /rest/v1/ suffix or trailing slash
+  const cleanUrl = env.SUPABASE_URL.trim()
+    .replace(/\/rest\/v1\/?$/i, '')
+    .replace(/\/+$/, '');
+  return createClient(cleanUrl, env.SUPABASE_SERVICE_ROLE_KEY.trim(), {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
