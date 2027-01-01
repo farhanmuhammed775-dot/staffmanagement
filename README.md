@@ -1,6 +1,6 @@
 # SleepCore — Mattress Business Management & Staff Administration System
 
-A complete, full-stack, mobile-first Mattress Business Management and Staff Administration System with two separate portals sharing a centralized real-time database:
+A complete, full-stack, mobile-first Mattress Business Management and Staff Administration System with two separate portals sharing a centralized database:
 
 1. **Staff Portal** (`/staff/login` → `/staff`)
 2. **Admin Portal** (`/admin/login` → `/admin`)
@@ -20,55 +20,53 @@ A complete, full-stack, mobile-first Mattress Business Management and Staff Admi
 
 ---
 
-## Quick Start
+## Deploy on Cloudflare Workers + Supabase (Production)
+
+The repository includes a full **Hono Cloudflare Worker** (`worker/index.ts`), **Workers Static Assets** config ([`wrangler.jsonc`](wrangler.jsonc)), and **Supabase PostgreSQL** schema & seed SQL (`supabase/`).
+
+### Step 1: Set up Supabase Database
+1. Create a project at https://supabase.com
+2. Open **SQL Editor → New Query** and run [`supabase/schema.sql`](supabase/schema.sql) (creates all 16 tables, indexes, RLS policies, and the private `receipts` Storage bucket).
+3. *(Optional demo data)* Run [`supabase/seed.sql`](supabase/seed.sql) in SQL Editor to create the default admin (`admin / Admin@123`), demo staff (`aarav`, `priya`, `rohan / Staff@123`), catalog, partner accounts, orders, attendance, leaves, and expenses.
+4. Go to **Project Settings → API** and copy:
+   - **Project URL** (`SUPABASE_URL`)
+   - **`service_role` secret key** (`SUPABASE_SERVICE_ROLE_KEY`)
+
+### Step 2: Configure Cloudflare Workers Secrets
+In **Cloudflare Dashboard → Workers & Pages → `staffmanagement` → Settings → Variables and Secrets**, add these 3 values (mark keys as **Secret / Encrypted**):
+
+| Variable Name | Value |
+| :--- | :--- |
+| `SUPABASE_URL` | `https://YOUR_PROJECT_REF.supabase.co` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Your Supabase `service_role` key |
+| `JWT_SECRET` | Any random string of 32+ characters |
+
+### Step 3: Build & Deploy Command on Cloudflare
+- **Build command:** `npm run build`
+- **Deploy command:** `npx wrangler deploy` (automatic when pushing to `main`)
+
+### Step 4: Verify
+Open `https://<your-worker-url>/api/health` — confirm:
+```json
+{
+  "status": "ok",
+  "runtime": "cloudflare-workers",
+  "configured": {
+    "supabase_url": true,
+    "supabase_service_key": true,
+    "jwt_secret": true
+  }
+}
+```
+Then log in at `/admin/login` (`admin / Admin@123`) and `/staff/login` (`aarav / Staff@123`).
+
+---
+
+## Local Development (SQLite)
 
 ```bash
-# 1. Install dependencies (if not already installed)
 npm install
-
-# 2. Build frontend & backend
-npm run build
-
-# 3. Start production server (serves API + UI on http://localhost:4000)
-npm start
+npm run dev      # Frontend :5173 + Express/SQLite API :4000
+npm run build    # Build dist/ + dist-server/
+npm start        # Run local production server on http://localhost:4000
 ```
-
-For local development with hot reload:
-```bash
-npm run dev
-# Frontend: http://localhost:5173 (proxies /api to :4000)
-# Backend:  http://localhost:4000
-```
-
-To reset and re-seed the centralized SQLite database:
-```bash
-npm run db:reset
-```
-
----
-
-## Architecture & Tech Stack
-
-- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons, Recharts, Leaflet (GPS map verification), jsPDF + autoTable (printable PDF reports)
-- **Backend:** Node.js v24 + Express 5 + TypeScript
-- **Database:** Centralized SQLite (`node:sqlite` `DatabaseSync`) with WAL mode, foreign keys, ACID transactions, and automatic schema initialization stored at `data/mattress.db`
-- **Real-Time Sync:** Authenticated, role-scoped Server-Sent Events (`/api/events`)
-- **Security:** `crypto.scryptSync` per-user salted password hashing, timing-safe comparison, JWT in `httpOnly` `SameSite=Lax` cookies, strict server-side RBAC, Zod server-side validation, persistent audit trail (`audit_logs`)
-- **Backups:** Admin one-click SQLite snapshot download via `VACUUM INTO` (`/api/admin/backup`)
-
----
-
-## Core Business Formulas
-
-- **Order Remaining Balance:** `Total Bill - Amount Paid`
-- **Salary Calculation:**
-  - `Daily Salary = Monthly Salary / Working Days` (e.g., ₹7,020 / 27 = ₹260)
-  - `Hourly Salary = Daily Salary / Daily Working Hours` (e.g., ₹260 / 6 = ₹43.33)
-  - `Deduction = Missing Hours × Hourly Salary`
-  - Approved and Paid salary records lock a **historical snapshot**, so future salary rule changes never alter previous payroll.
-- **Commission Engine:**
-  - Configurable per staff (`fixed_per_mattress`, `fixed_per_order`, or `percentage`) and trigger (`confirmed` or `delivered`)
-  - Unique constraint on `order_id` prevents double-counting when orders are edited or cancelled.
-- **Net Profit:**
-  - `Net Profit = Sales Revenue - Product Costs - Business Expenses - Salary Expenses - Commission Expenses`
-  - Sales revenue, actual cash collections (`payments` table), and unpaid customer balances are strictly separated.

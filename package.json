@@ -8,14 +8,19 @@
     "dev:server": "tsx watch server/index.ts",
     "dev:client": "vite",
     "build": "vite build && tsc -p tsconfig.server.json",
+    "check:worker": "tsc -p tsconfig.worker.json",
+    "deploy": "vite build && wrangler deploy",
+    "dev:worker": "wrangler dev",
     "start": "node --no-warnings dist-server/index.js",
     "db:reset": "tsx server/resetDb.ts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "date-fns": "^4.1.0",
     "express": "^5.1.0",
+    "hono": "^5.0.7",
     "jsonwebtoken": "^9.0.2",
     "jspdf": "^3.0.1",
     "jspdf-autotable": "^5.0.2",
@@ -29,6 +34,7 @@
     "zod": "^3.25.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261229.1",
     "@tailwindcss/vite": "^4.1.7",
     "@types/cookie-parser": "^1.4.8",
     "@types/cors": "^2.8.17",
@@ -44,6 +50,7 @@
     "tailwindcss": "^4.1.7",
     "tsx": "^4.19.4",
     "typescript": "^5.8.3",
-    "vite": "^6.3.5"
+    "vite": "^6.3.5",
+    "wrangler": "^4.177.0"
   }
 }
