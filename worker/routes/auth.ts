@@ -35,45 +35,61 @@ function handlePortalLogin(expectedRole: 'admin' | 'staff') {
 
     if (expectedRole === 'staff') {
       // Allow login by username OR staff_code (e.g. STF-0001)
-      const { data: u } = await sb
+      const { data: u, error: uErr } = await sb
         .from('users')
         .select('*')
         .ilike('username', username)
         .eq('role', 'staff')
         .maybeSingle();
 
+      if (uErr) {
+        return c.json({ error: `Database error: ${uErr.message}` }, 500);
+      }
+
       if (u) {
         userRow = u;
-        const { data: sp } = await sb
+        const { data: sp, error: spErr } = await sb
           .from('staff_profiles')
           .select('id, staff_code, employment_status')
           .eq('user_id', u.id)
           .maybeSingle();
+        if (spErr) {
+          return c.json({ error: `Database error: ${spErr.message}` }, 500);
+        }
         staffRow = sp;
       } else {
-        const { data: sp } = await sb
+        const { data: sp, error: spErr } = await sb
           .from('staff_profiles')
           .select('id, user_id, staff_code, employment_status')
           .ilike('staff_code', username)
           .maybeSingle();
+        if (spErr) {
+          return c.json({ error: `Database error: ${spErr.message}` }, 500);
+        }
         if (sp) {
           staffRow = sp;
-          const { data: u2 } = await sb
+          const { data: u2, error: u2Err } = await sb
             .from('users')
             .select('*')
             .eq('id', sp.user_id)
             .eq('role', 'staff')
             .maybeSingle();
+          if (u2Err) {
+            return c.json({ error: `Database error: ${u2Err.message}` }, 500);
+          }
           userRow = u2;
         }
       }
     } else {
-      const { data: u } = await sb
+      const { data: u, error: uErr } = await sb
         .from('users')
         .select('*')
         .ilike('username', username)
         .eq('role', 'admin')
         .maybeSingle();
+      if (uErr) {
+        return c.json({ error: `Database error: ${uErr.message}` }, 500);
+      }
       userRow = u;
     }
 

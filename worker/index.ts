@@ -13,15 +13,41 @@ import reportRoutes from './routes/reports';
 const app = new Hono<AppEnv>();
 
 // Health & config diagnostics (never exposes secrets!)
-app.get('/api/health', (c) => {
+app.get('/api/health', async (c) => {
+  const configured = {
+    supabase_url: Boolean(c.env.SUPABASE_URL),
+    supabase_service_key: Boolean(c.env.SUPABASE_SERVICE_ROLE_KEY),
+    jwt_secret: Boolean(c.env.JWT_SECRET && c.env.JWT_SECRET.length >= 16),
+  };
+
+  let db_ok = false;
+  let user_count: number | null = null;
+  let db_error: string | null = null;
+
+  if (configured.supabase_url && configured.supabase_service_key) {
+    try {
+      const sb = getSupabase(c.env);
+      const { count, error } = await sb
+        .from('users')
+        .select('id', { count: 'exact', head: true });
+      if (error) {
+        db_error = error.message;
+      } else {
+        db_ok = true;
+        user_count = count ?? 0;
+      }
+    } catch (err: any) {
+      db_error = err?.message || 'Unknown database error';
+    }
+  }
+
   return c.json({
-    status: 'ok',
+    status: db_ok ? 'ok' : 'needs_setup',
     runtime: 'cloudflare-workers',
-    configured: {
-      supabase_url: Boolean(c.env.SUPABASE_URL),
-      supabase_service_key: Boolean(c.env.SUPABASE_SERVICE_ROLE_KEY),
-      jwt_secret: Boolean(c.env.JWT_SECRET && c.env.JWT_SECRET.length >= 16),
-    },
+    configured,
+    db_ok,
+    user_count,
+    db_error,
     time: new Date().toISOString(),
   });
 });
